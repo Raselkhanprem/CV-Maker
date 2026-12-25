@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Maker Studio — Modern Resume Builder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:wght@300;400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbars for clean editor aesthetics */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* A4 Page Dimensions & Scaling */
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: white;
+            box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.18);
+            transform-origin: top center;
+            transition: all 0.2s ease;
+        }
+
+        /* Font selection classes for CV Preview */
+        .cv-font-inter { font-family: 'Inter', sans-serif; }
+        .cv-font-jakarta { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .cv-font-lora { font-family: 'Lora', serif; }
+        .cv-font-merriweather { font-family: 'Merriweather', serif; }
+
+        /* Smooth collapsible accordion animation */
+        .accordion-content {
+            transition: max-height 0.25s ease-out, opacity 0.2s ease-out;
+        }
+
+        /* Toast notification animation */
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Print Styles for exact A4 PDF Export */
+        @media print {
+            @page {
+                size: A4;
+                margin: 0;
+            }
+            html, body {
+                width: 210mm;
+                height: 297mm;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #preview-pane {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                background: white !important;
+            }
+            #cv-scale-wrapper {
+                transform: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+            }
+            .a4-page {
+                width: 210mm !important;
+                min-height: 297mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navigation Bar -->
+    <header class="no-print h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between shrink-0 z-30 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-tight text-slate-900 leading-tight">CV Maker Studio</h1>
+                <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600" id="autosave-status">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>Auto-saved</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Edit / Preview Switcher -->
+        <div class="flex md:hidden bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="mobile-tab-edit" onclick="setMobileTab('edit')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition-all">
+                Edit
+            </button>
+            <button id="mobile-tab-preview" onclick="setMobileTab('preview')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                Preview
+            </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+            <button onclick="loadSampleData(true)" title="Load realistic sample CV" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <span>Load Sample</span>
+            </button>
+            <button onclick="openClearModal()" title="Clear all fields" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50/70 border border-rose-200 rounded-xl hover:bg-rose-100 transition-all">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Clear All</span>
+            </button>
+            <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.98] shadow-sm shadow-indigo-200 transition-all">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Download / Print PDF</span>
+                <span class="sm:hidden">PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Split-Screen Workspace -->
+    <main class="flex-1 flex overflow-hidden relative">
+
+        <!-- LEFT PANEL: Editable Form -->
+        <aside id="editor-pane" class="no-print w-full md:w-[440px] lg:w-[480px] xl:w-[520px] bg-white border-r border-slate-200 flex flex-col h-full shrink-0 z-20">
+            
+            <!-- Template & Styling Customization Toolbar -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50/70 shrink-0 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <i data-lucide="palette" class="w-3.5 h-3.5"></i> Design & Template
+                    </span>
+                    <div class="flex sm:hidden items-center gap-2">
+                        <button onclick="loadSampleData(true)" class="text-[11px] font-semibold text-indigo-600">Sample</button>
+                        <span class="text-slate-300">|</span>
+                        <button onclick="openClearModal()" class="text-[11px] font-semibold text-rose-600">Clear</button>
+                    </div>
+                </div>
+
+                <!-- Template Selector -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="updateDesign('template', 'modern')" data-template-btn="modern" class="template-btn py-2 px-2 rounded-xl border text-xs font-semibold transition-all text-center">
+                        Modern
+                    </button>
+                    <button onclick="updateDesign('template', 'classic')" data-template-btn="classic" class="template-btn py-2 px-2 rounded-xl border text-xs font-semibold transition-all text-center">
+                        Classic
+                    </button>
+                    <button onclick="updateDesign('template', 'executive')" data-template-btn="executive" class="template-btn py-2 px-2 rounded-xl border text-xs font-semibold transition-all text-center">
+                        Executive
+                    </button>
+                </div>
+
+                <!-- Color Presets & Font Family -->
+                <div class="flex items-center justify-between gap-3 pt-1">
+                    <div class="flex items-center gap-1.5" id="color-presets">
+                        <!-- Rendered via JS -->
+                    </div>
+                    <select id="font-select" onchange="updateDesign('font', this.value)" class="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                        <option value="inter">Inter (Clean Sans)</option>
+                        <option value="jakarta">Jakarta (Modern Sans)</option>
+                        <option value="lora">Lora (Editorial Serif)</option>
+                        <option value="merriweather">Merriweather (Classic)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Scrollable Form Sections -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-3" id="form-sections">
+                <!-- Accordion sections are injected and managed via JS -->
+            </div>
+        </aside>
+
+        <!-- RIGHT PANEL: Live A4 Preview -->
+        <section id="preview-pane" class="hidden md:flex flex-1 bg-slate-200/70 overflow-y-auto overflow-x-hidden flex-col items-center p-4 sm:p-6 lg:p-10 relative">
+            
+            <!-- Zoom Controls (Desktop Floating Bar) -->
+            <div class="no-print sticky top-0 z-10 mb-5 flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-full px-3 py-1.5 shadow-sm text-xs font-semibold text-slate-600">
+                <button onclick="adjustZoom(-0.1)" class="p-1 hover:bg-slate-100 rounded-full transition" title="Zoom out">
+                    <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                </button>
+                <span id="zoom-label" class="w-11 text-center tabular-nums">100%</span>
+                <button onclick="adjustZoom(0.1)" class="p-1 hover:bg-slate-100 rounded-full transition" title="Zoom in">
+                    <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                </button>
+                <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+                <button onclick="fitZoomToScreen()" class="px-2 py-0.5 hover:bg-slate-100 rounded-full transition" title="Fit to width">
+                    Fit
+                </button>
+            </div>
+
+            <!-- Scalable Wrapper for exact A4 proportions -->
+            <div id="cv-scale-wrapper" class="flex justify-center w-full pb-12">
+                <div id="cv-preview" class="a4-page rounded-sm overflow-hidden">
+                    <!-- Dynamic CV Template HTML rendered here -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Custom Confirmation Modal (No alert/confirm!) -->
+    <div id="clear-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Clear all CV data?</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">This will erase all sections so you can start completely fresh.</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeClearModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    Cancel
+                </button>
+                <button onclick="confirmClearAll()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">
+                    Yes, Clear All
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <script>
+        /* ==========================================================================
+           STATE, CONSTANTS & SAMPLE DATA
+           ========================================================================== */
+        const STORAGE_KEY = 'cv_maker_studio_v1';
+
+        const COLOR_PRESETS = [
+            { name: 'Indigo', hex: '#4f46e5' },
+            { name: 'Slate', hex: '#1e293b' },
+            { name: 'Emerald', hex: '#059669' },
+            { name: 'Ocean', hex: '#0284c7' },
+            { name: 'Burgundy', hex: '#9f1239' },
+            { name: 'Amber', hex: '#b45309' }
+        ];
+
+        const EMPTY_STATE = {
+            design: {
+                template: 'modern',
+                color: '#4f46e5',
+                font: 'inter'
+            },
+            personal: {
+                fullName: '',
+                jobTitle: '',
+                email: '',
+                phone: '',
+                location: '',
+                website: '',
+                linkedin: '',
+                photo: ''
+            },
+            summary: '',
+            experience: [],
+            education: [],
+            skills: [],
+            languages: [],
+            projects: []
+        };
+
+        const SAMPLE_STATE = {
+            design: {
+                template: 'modern',
+                color: '#4f46e5',
+                font: 'inter'
+            },
+            personal: {
+                fullName: 'Aarav Rahman',
+                jobTitle: 'Senior Product Designer',
+                email: 'aarav.rahman@example.com',
+                phone: '+880 1711-000000',
+                location: 'Dhaka, Bangladesh',
+                website: 'aaravdesign.io',
+                linkedin: 'linkedin.com/in/aaravrahman',
+                photo: ''
+            },
+            summary: 'User-focused Senior Product Designer with 7+ years of experience crafting scalable SaaS platforms, design systems, and mobile-first fintech applications. Proven track record of collaborating closely with engineering and product teams to boost user retention and streamline complex workflows.',
+            experience: [
+                {
+                    id: 'exp-1',
+                    role: 'Lead Product Designer',
+                    company: 'Pathao Digital',
+                    location: 'Dhaka, BD',
+                    startDate: '2023',
+                    endDate: 'Present',
+                    description: '• Led the end-to-end redesign of the core merchant dashboard, increasing daily active engagement by 34%.\n• Established a multi-brand Figma design system adopted by 12+ designers and 40+ engineers.\n• Conducted bi-weekly usability testing sessions to validate new checkout flows.'
+                },
+                {
+                    id: 'exp-2',
+                    role: 'Senior UI/UX Designer',
+                    company: 'ShopUp Commerce',
+                    location: 'Dhaka, BD',
+                    startDate: '2020',
+                    endDate: '2023',
+                    description: '• Designed B2B supply-chain ordering apps serving over 150,000 small retailers.\n• Reduced onboarding drop-off rate by 28% through simplified KYC verification flows.\n• Mentored 3 junior designers in interaction design and prototyping.'
+                },
+                {
+                    id: 'exp-3',
+                    role: 'Product Designer',
+                    company: 'PixelCraft Studio',
+                    location: 'Remote',
+                    startDate: '2018',
+                    endDate: '2020',
+                    description: '• Delivered responsive web applications and marketing sites for international fintech startups.\n• Built interactive prototypes in Figma and Framer for investor pitches.'
+                }
+            ],
+            education: [
+                {
+                    id: 'edu-1',
+                    degree: 'B.Sc. in Computer Science & Engineering',
+                    school: 'Bangladesh University of Engineering & Technology (BUET)',
+                    location: 'Dhaka, BD',
+                    startDate: '2014',
+                    endDate: '2018',
+                    gpa: '3.78 / 4.00'
+                }
+            ],
+            skills: [
+                { id: 'sk-1', name: 'UI/UX Design', level: 'Expert' },
+                { id: 'sk-2', name: 'Design Systems', level: 'Expert' },
+                { id: 'sk-3', name: 'Figma & Prototyping', level: 'Expert' },
+                { id: 'sk-4', name: 'User Research', level: 'Advanced' },
+                { id: 'sk-5', name: 'HTML / CSS / Tailwind', level: 'Advanced' },
+                { id: 'sk-6', name: 'Product Strategy', level: 'Intermediate' }
+            ],
+            languages: [
+                { id: 'lg-1', name: 'English', proficiency: 'Fluent' },
+                { id: 'lg-2', name: 'Bengali', proficiency: 'Native' }
+            ],
+            projects: [
+                {
+                    id: 'pr-1',
+                    title: 'Google UX Design Professional Certificate',
+                    organization: 'Coursera / Google',
+                    year: '2022',
+                    description: 'Completed comprehensive specialization covering wireframing, accessibility, and iterative testing.'
+                },
+                {
+                    id: 'pr-2',
+                    title: 'FinFlow — Open Source UI Kit',
+                    organization: 'Figma Community',
+                    year: '2024',
+                    description: 'Created a free banking & analytics UI kit with 120+ components, downloaded over 18,000 times.'
+                }
+            ]
+        };
+
+        let state = JSON.parse(JSON.stringify(SAMPLE_STATE));
+        let openSections = {
+            personal: true,
+            summary: true,
+            experience: false,
+            education: false,
+            skills: false,
+            languages: false,
+            projects: false
+        };
+        let currentZoom = 1;
+        let autoSaveTimer = null;
+
+        /* ==========================================================================
+           UTILITIES
+           ========================================================================== */
+        function generateId(prefix) {
+            return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white';
+            toast.className = `toast-enter px-4 py-2 rounded-full text-xs font-semibold shadow-lg flex items-center gap-2 ${bg}`;
+            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'info'}" class="w-3.5 h-3.5"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2200);
+        }
+
+        function saveToStorage() {
+            const statusEl = document.getElementById('autosave-status');
+            if (statusEl) {
+                statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span class="text-slate-500">Saving...</span>`;
+            }
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    if (statusEl) {
+                        statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span class="text-emerald-600">Auto-saved</span>`;
+                    }
+                } catch (e) {
+                    console.warn('localStorage save failed:', e);
+                }
+            }, 300);
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.personal && parsed.design) {
+                        state = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('localStorage load failed:', e);
+            }
+            state = JSON.parse(JSON.stringify(SAMPLE_STATE));
+        }
+
+        /* ==========================================================================
+           DESIGN & ZOOM CONTROLS
+           ========================================================================== */
+        function renderDesignControls() {
+            // Template buttons
+            document.querySelectorAll('.template-btn').forEach(btn => {
+                const isActive = btn.dataset.templateBtn === state.design.template;
+                btn.className = `template-btn py-2 px-2 rounded-xl border text-xs font-semibold transition-all text-center ${
+                    isActive
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`;
+            });
+
+            // Color presets
+            const colorsContainer = document.getElementById('color-presets');
+            colorsContainer.innerHTML = COLOR_PRESETS.map(c => {
+                const active = state.design.color === c.hex;
+                return `
+                    <button
+                        onclick="updateDesign('color', '${c.hex}')"
+                        title="${c.name}"
+                        class="w-6 h-6 rounded-full transition-transform ${active ? 'ring-2 ring-offset-2 ring-slate-400 scale-110' : 'hover:scale-105'}"
+                        style="background-color: ${c.hex};"
+                    ></button>
+                `;
+            }).join('');
+
+            // Font select
+            const fontSelect = document.getElementById('font-select');
+            if (fontSelect) fontSelect.value = state.design.font;
+        }
+
+        function updateDesign(key, value) {
+            state.design[key] = value;
+            renderDesignControls();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function adjustZoom(delta) {
+            currentZoom = Math.min(1.4, Math.max(0.45, Math.round((currentZoom + delta) * 100) / 100));
+            applyZoom();
+        }
+
+        function fitZoomToScreen() {
+            const pane = document.getElementById('preview-pane');
+            if (!pane) return;
+            const availableWidth = pane.clientWidth - 48; // account for padding
+            const a4WidthPx = 794; // 210mm at 96dpi
+            const calculated = Math.min(1, Math.max(0.45, availableWidth / a4WidthPx));
+            currentZoom = Math.round(calculated * 100) / 100;
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const wrapper = document.getElementById('cv-scale-wrapper');
+            const preview = document.getElementById('cv-preview');
+            const label = document.getElementById('zoom-label');
+            if (preview) {
+                preview.style.transform = `scale(${currentZoom})`;
+            }
+            if (wrapper) {
+                // Adjust wrapper margin to eliminate empty space when scaled down
+                const naturalHeight = preview ? preview.scrollHeight : 1123;
+                wrapper.style.height = `${Math.ceil(naturalHeight * currentZoom)}px`;
+            }
+            if (label) {
+                label.textContent = `${Math.round(currentZoom * 100)}%`;
+            }
+        }
+
+        /* ==========================================================================
+           MOBILE TAB SWITCHER
+           ========================================================================== */
+        function setMobileTab(tab) {
+            const editor = document.getElementById('editor-pane');
+            const preview = document.getElementById('preview-pane');
+            const btnEdit = document.getElementById('mobile-tab-edit');
+            const btnPreview = document.getElementById('mobile-tab-preview');
+
+            if (tab === 'edit') {
+                editor.classList.remove('hidden');
+                preview.classList.add('hidden');
+                btnEdit.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnPreview.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+            } else {
+                editor.classList.add('hidden');
+                preview.classList.remove('hidden');
+                preview.classList.add('flex');
+                btnPreview.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnEdit.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+                setTimeout(fitZoomToScreen, 50);
+            }
+        }
+
+        /* ==========================================================================
+           FORM RENDERING & MUTATIONS
+           ========================================================================== */
+        function toggleSection(sectionKey) {
+            openSections[sectionKey] = !openSections[sectionKey];
+            renderForm();
+        }
+
+        function updatePersonal(field, value) {
+            state.personal[field] = value;
+            renderPreview();
+            saveToStorage();
+        }
+
+        function updateSummary(value) {
+            state.summary = value;
+            renderPreview();
+            saveToStorage();
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select a valid image file', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state.personal.photo = e.target.result;
+                renderForm();
+                renderPreview();
+                saveToStorage();
+                showToast('Profile photo updated');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto() {
+            state.personal.photo = '';
+            renderForm();
+            renderPreview();
+            saveToStorage();
+            showToast('Profile photo removed');
+        }
+
+        function addItem(collection) {
+            const defaults = {
+                experience: { id: generateId('exp'), role: 'Job Title', company: 'Company Name', location: '', startDate: '2024', endDate: 'Present', description: '' },
+                education: { id: generateId('edu'), degree: 'Degree / Diploma', school: 'University / Institution', location: '', startDate: '2020', endDate: '2024', gpa: '' },
+                skills: { id: generateId('sk'), name: 'New Skill', level: 'Intermediate' },
+                languages: { id: generateId('lg'), name: 'New Language', proficiency: 'Conversational' },
+                projects: { id: generateId('pr'), title: 'Certification / Project Title', organization: 'Organization', year: '2025', description: '' }
+            };
+            state[collection].push(defaults[collection]);
+            openSections[collection] = true;
+            renderForm();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function updateItem(collection, index, field, value) {
+            if (state[collection][index]) {
+                state[collection][index][field] = value;
+                renderPreview();
+                saveToStorage();
+            }
+        }
+
+        function removeItem(collection, index) {
+            state[collection].splice(index, 1);
+            renderForm();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function moveItem(collection, index, direction) {
+            const target = index + direction;
+            if (target < 0 || target >= state[collection].length) return;
+            const arr = state[collection];
+            [arr[index], arr[target]] = [arr[target], arr[index]];
+            renderForm();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function accordionWrapper(key, title, icon, badgeCount, contentHtml) {
+            const isOpen = openSections[key];
+            return `
+                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                    <button type="button" onclick="toggleSection('${key}')" class="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-slate-50/80 transition">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                                <i data-lucide="${icon}" class="w-4 h-4"></i>
+                            </span>
+                            <span class="text-sm font-bold text-slate-800">${title}</span>
+                            ${badgeCount !== null ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${badgeCount}</span>` : ''}
+                        </div>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}"></i>
+                    </button>
+                    <div class="${isOpen ? 'block' : 'hidden'} px-4 pb-4 pt-1 border-t border-slate-100 space-y-3">
+                        ${contentHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function inputField(label, value, onInputJs, placeholder = '', type = 'text') {
+            return `
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">${label}</label>
+                    <input
+                        type="${type}"
+                        value="${escapeHtml(value)}"
+                        oninput="${onInputJs}"
+                        placeholder="${placeholder}"
+                        class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 transition"
+                    />
+                </div>
+            `;
+        }
+
+        function itemControls(collection, index, total) {
+            return `
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="moveItem('${collection}', ${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded-lg hover:bg-slate-200/60 transition" title="Move Up">
+                        <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="moveItem('${collection}', ${index}, 1)" ${index === total - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded-lg hover:bg-slate-200/60 transition" title="Move Down">
+                        <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="removeItem('${collection}', ${index})" class="p-1 text-rose-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="Remove">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderForm() {
+            const container = document.getElementById('form-sections');
+
+            // 1. Personal Info
+            const photoPreview = state.personal.photo
+                ? `<img src="${state.personal.photo}" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm" alt="Profile">`
+                : `<div class="w-14 h-14 rounded-full bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400"><i data-lucide="user" class="w-6 h-6"></i></div>`;
+
+            const personalHtml = `
+                <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    ${photoPreview}
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-slate-700">Profile Photo (Optional)</p>
+                        <p class="text-[11px] text-slate-500 mb-1.5">Circular crop in CV header</p>
+                        <div class="flex items-center gap-2">
+                            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+                                <i data-lucide="upload" class="w-3 h-3"></i>
+                                <span>Upload</span>
+                                <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                            </label>
+                            ${state.personal.photo ? `<button type="button" onclick="removePhoto()" class="text-[11px] font-semibold text-rose-600 hover:underline">Remove</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${inputField('Full Name', state.personal.fullName, "updatePersonal('fullName', this.value)", 'e.g. Aarav Rahman')}
+                    ${inputField('Job Title / Headline', state.personal.jobTitle, "updatePersonal('jobTitle', this.value)", 'e.g. Senior Product Designer')}
+                    ${inputField('Email', state.personal.email, "updatePersonal('email', this.value)", 'name@email.com', 'email')}
+                    ${inputField('Phone', state.personal.phone, "updatePersonal('phone', this.value)", '+880 1711-000000')}
+                    ${inputField('Location', state.personal.location, "updatePersonal('location', this.value)", 'City, Country')}
+                    ${inputField('Website / Portfolio', state.personal.website, "updatePersonal('website', this.value)", 'yourportfolio.com')}
+                </div>
+                ${inputField('LinkedIn URL', state.personal.linkedin, "updatePersonal('linkedin', this.value)", 'linkedin.com/in/username')}
+            `;
+
+            // 2. Summary
+            const summaryHtml = `
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">About You / Career Objective</label>
+                    <textarea
+                        rows="4"
+                        oninput="updateSummary(this.value)"
+                        placeholder="Write a concise 2–4 sentence summary highlighting your strengths and impact..."
+                        class="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 transition resize-y"
+                    >${escapeHtml(state.summary)}</textarea>
+                </div>
+            `;
+
+            // 3. Work Experience
+            const expHtml = `
+                <div class="space-y-3">
+                    ${state.experience.map((exp, i) => `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700 truncate pr-2">${escapeHtml(exp.role || 'Position')} ${exp.company ? `• ${escapeHtml(exp.company)}` : ''}</span>
+                                ${itemControls('experience', i, state.experience.length)}
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                ${inputField('Role / Title', exp.role, `updateItem('experience', ${i}, 'role', this.value)`)}
+                                ${inputField('Company', exp.company, `updateItem('experience', ${i}, 'company', this.value)`)}
+                                ${inputField('Start Date', exp.startDate, `updateItem('experience', ${i}, 'startDate', this.value)`, 'e.g. Jan 2022')}
+                                ${inputField('End Date', exp.endDate, `updateItem('experience', ${i}, 'endDate', this.value)`, 'e.g. Present')}
+                            </div>
+                            ${inputField('Location', exp.location, `updateItem('experience', ${i}, 'location', this.value)`, 'City, Country')}
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Key Achievements (use new lines for bullets)</label>
+                                <textarea rows="3" oninput="updateItem('experience', ${i}, 'description', this.value)" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 transition">${escapeHtml(exp.description)}</textarea>
+                            </div>
+                        </div>
+                    `).join('')}
+                    <button type="button" onclick="addItem('experience')" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/30 flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Work Experience
+                    </button>
+                </div>
+            `;
+
+            // 4. Education
+            const eduHtml = `
+                <div class="space-y-3">
+                    ${state.education.map((edu, i) => `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700 truncate pr-2">${escapeHtml(edu.degree || 'Degree')}</span>
+                                ${itemControls('education', i, state.education.length)}
+                            </div>
+                            ${inputField('Degree / Program', edu.degree, `updateItem('education', ${i}, 'degree', this.value)`)}
+                            ${inputField('Institution', edu.school, `updateItem('education', ${i}, 'school', this.value)`)}
+                            <div class="grid grid-cols-3 gap-2">
+                                ${inputField('Start', edu.startDate, `updateItem('education', ${i}, 'startDate', this.value)`, '2018')}
+                                ${inputField('End', edu.endDate, `updateItem('education', ${i}, 'endDate', this.value)`, '2022')}
+                                ${inputField('GPA / Result', edu.gpa, `updateItem('education', ${i}, 'gpa', this.value)`, '3.8/4.0')}
+                            </div>
+                        </div>
+                    `).join('')}
+                    <button type="button" onclick="addItem('education')" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/30 flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Education
+                    </button>
+                </div>
+            `;
+
+            // 5. Skills
+            const skillsHtml = `
+                <div class="space-y-2.5">
+                    ${state.skills.map((sk, i) => `
+                        <div class="flex items-center gap-2">
+                            <input type="text" value="${escapeHtml(sk.name)}" oninput="updateItem('skills', ${i}, 'name', this.value)" placeholder="Skill name" class="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
+                            <select onchange="updateItem('skills', ${i}, 'level', this.value)" class="text-xs px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
+                                ${['Beginner', 'Intermediate', 'Advanced', 'Expert'].map(lvl => `<option value="${lvl}" ${sk.level === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}
+                            </select>
+                            ${itemControls('skills', i, state.skills.length)}
+                        </div>
+                    `).join('')}
+                    <button type="button" onclick="addItem('skills')" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/30 flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Skill
+                    </button>
+                </div>
+            `;
+
+            // 6. Languages
+            const langHtml = `
+                <div class="space-y-2.5">
+                    ${state.languages.map((lg, i) => `
+                        <div class="flex items-center gap-2">
+                            <input type="text" value="${escapeHtml(lg.name)}" oninput="updateItem('languages', ${i}, 'name', this.value)" placeholder="Language" class="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
+                            <select onchange="updateItem('languages', ${i}, 'proficiency', this.value)" class="text-xs px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
+                                ${['Basic', 'Conversational', 'Fluent', 'Native'].map(lvl => `<option value="${lvl}" ${lg.proficiency === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}
+                            </select>
+                            ${itemControls('languages', i, state.languages.length)}
+                        </div>
+                    `).join('')}
+                    <button type="button" onclick="addItem('languages')" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/30 flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Language
+                    </button>
+                </div>
+            `;
+
+            // 7. Projects & Certifications
+            const projHtml = `
+                <div class="space-y-3">
+                    ${state.projects.map((pr, i) => `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700 truncate pr-2">${escapeHtml(pr.title || 'Project / Certificate')}</span>
+                                ${itemControls('projects', i, state.projects.length)}
+                            </div>
+                            ${inputField('Title', pr.title, `updateItem('projects', ${i}, 'title', this.value)`)}
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="col-span-2">${inputField('Organization / Platform', pr.organization, `updateItem('projects', ${i}, 'organization', this.value)`)}</div>
+                                ${inputField('Year', pr.year, `updateItem('projects', ${i}, 'year', this.value)`, '2025')}
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Description</label>
+                                <textarea rows="2" oninput="updateItem('projects', ${i}, 'description', this.value)" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 transition">${escapeHtml(pr.description)}</textarea>
+                            </div>
+                        </div>
+                    `).join('')}
+                    <button type="button" onclick="addItem('projects')" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/30 flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Certification / Project
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = [
+                accordionWrapper('personal', 'Personal Information', 'user', null, personalHtml),
+                accordionWrapper('summary', 'Professional Summary', 'align-left', null, summaryHtml),
+                accordionWrapper('experience', 'Work Experience', 'briefcase', state.experience.length, expHtml),
+                accordionWrapper('education', 'Education', 'graduation-cap', state.education.length, eduHtml),
+                accordionWrapper('skills', 'Skills', 'wrench', state.skills.length, skillsHtml),
+                accordionWrapper('languages', 'Languages', 'globe', state.languages.length, langHtml),
+                accordionWrapper('projects', 'Certifications & Projects', 'award', state.projects.length, projHtml)
+            ].join('');
+
+            lucide.createIcons();
+        }
+
+        /* ==========================================================================
+           CV PREVIEW RENDERERS (3 PROFESSIONAL TEMPLATES)
+           ========================================================================== */
+        function formatBullets(text) {
+            if (!text) return '';
+            const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+            return `<ul class="list-disc pl-4 space-y-1 text-[11.5px] leading-relaxed text-slate-700">${lines.map(l => `<li>${escapeHtml(l.replace(/^[•\-\*]\s*/, ''))}</li>`).join('')}</ul>`;
+        }
+
+        function contactItemsList() {
+            const p = state.personal;
+            return [
+                p.email ? { icon: 'mail', text: p.email } : null,
+                p.phone ? { icon: 'phone', text: p.phone } : null,
+                p.location ? { icon: 'map-pin', text: p.location } : null,
+                p.website ? { icon: 'globe', text: p.website } : null,
+                p.linkedin ? { icon: 'linkedin', text: p.linkedin } : null
+            ].filter(Boolean);
+        }
+
+        function renderModernTemplate(accent) {
+            const p = state.personal;
+            const contacts = contactItemsList();
+
+            return `
+                <div class="flex min-h-[297mm]">
+                    <!-- Left Accent Sidebar -->
+                    <div class="w-[34%] bg-slate-50 border-r border-slate-200/80 p-7 flex flex-col gap-6">
+                        ${p.photo ? `
+                            <div class="flex justify-center">
+                                <img src="${p.photo}" alt="Photo" class="w-28 h-28 rounded-full object-cover border-4 border-white shadow-md" style="outline: 2px solid ${accent};">
+                            </div>
+                        ` : ''}
+
+                        <div>
+                            <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3 pb-1 border-b-2" style="color: ${accent}; border-color: ${accent};">Contact</h3>
+                            <div class="space-y-2.5 text-[11px] text-slate-700">
+                                ${contacts.map(c => `
+                                    <div class="flex items-start gap-2 break-all">
+                                        <i data-lucide="${c.icon}" class="w-3.5 h-3.5 mt-0.5 shrink-0" style="color: ${accent};"></i>
+                                        <span>${escapeHtml(c.text)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        ${state.skills.length ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3 pb-1 border-b-2" style="color: ${accent}; border-color: ${accent};">Skills</h3>
+                                <div class="space-y-2">
+                                    ${state.skills.map(sk => `
+                                        <div>
+                                            <div class="flex justify-between text-[11px] font-semibold text-slate-800">
+                                                <span>${escapeHtml(sk.name)}</span>
+                                                <span class="text-[10px] font-normal text-slate-500">${escapeHtml(sk.level)}</span>
+                                            </div>
+                                            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
+                                                <div class="h-full rounded-full" style="background-color: ${accent}; width: ${sk.level === 'Expert' ? '95%' : sk.level === 'Advanced' ? '80%' : sk.level === 'Intermediate' ? '60%' : '40%'};"></div>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${state.languages.length ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3 pb-1 border-b-2" style="color: ${accent}; border-color: ${accent};">Languages</h3>
+                                <div class="space-y-1.5 text-[11px]">
+                                    ${state.languages.map(lg => `
+                                        <div class="flex justify-between">
+                                            <span class="font-semibold text-slate-800">${escapeHtml(lg.name)}</span>
+                                            <span class="text-slate-500">${escapeHtml(lg.proficiency)}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Right Main Content -->
+                    <div class="w-[66%] p-8 flex flex-col gap-6">
+                        <div class="pb-4 border-b border-slate-200">
+                            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">${escapeHtml(p.fullName || 'Your Name')}</h1>
+                            <p class="text-sm font-semibold mt-1 tracking-wide uppercase" style="color: ${accent};">${escapeHtml(p.jobTitle || 'Professional Title')}</p>
+                        </div>
+
+                        ${state.summary ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-2" style="color: ${accent};">Profile</h3>
+                                <p class="text-[12px] leading-relaxed text-slate-700">${escapeHtml(state.summary)}</p>
+                            </div>
+                        ` : ''}
+
+                        ${state.experience.length ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3" style="color: ${accent};">Work Experience</h3>
+                                <div class="space-y-4">
+                                    ${state.experience.map(exp => `
+                                        <div>
+                                            <div class="flex justify-between items-baseline gap-2">
+                                                <h4 class="text-[13px] font-bold text-slate-900">${escapeHtml(exp.role)}</h4>
+                                                <span class="text-[10.5px] font-semibold text-slate-500 shrink-0">${escapeHtml(exp.startDate)} – ${escapeHtml(exp.endDate)}</span>
+                                            </div>
+                                            <p class="text-[11.5px] font-semibold text-slate-600 mb-1.5">${escapeHtml(exp.company)}${exp.location ? ` · ${escapeHtml(exp.location)}` : ''}</p>
+                                            ${formatBullets(exp.description)}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${state.education.length ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3" style="color: ${accent};">Education</h3>
+                                <div class="space-y-3">
+                                    ${state.education.map(edu => `
+                                        <div>
+                                            <div class="flex justify-between items-baseline gap-2">
+                                                <h4 class="text-[12.5px] font-bold text-slate-900">${escapeHtml(edu.degree)}</h4>
+                                                <span class="text-[10.5px] font-semibold text-slate-500 shrink-0">${escapeHtml(edu.startDate)} – ${escapeHtml(edu.endDate)}</span>
+                                            </div>
+                                            <p class="text-[11.5px] text-slate-600">${escapeHtml(edu.school)}${edu.gpa ? ` · GPA: ${escapeHtml(edu.gpa)}` : ''}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${state.projects.length ? `
+                            <div>
+                                <h3 class="text-[11px] font-bold uppercase tracking-widest mb-3" style="color: ${accent};">Certifications & Projects</h3>
+                                <div class="space-y-2.5">
+                                    ${state.projects.map(pr => `
+                                        <div>
+                                            <div class="flex justify-between items-baseline gap-2">
+                                                <h4 class="text-[12px] font-bold text-slate-900">${escapeHtml(pr.title)}</h4>
+                                                <span class="text-[10.5px] font-semibold text-slate-500">${escapeHtml(pr.year)}</span>
+                                            </div>
+                                            <p class="text-[11px] font-medium text-slate-600">${escapeHtml(pr.organization)}</p>
+                                            ${pr.description ? `<p class="text-[11px] text-slate-700 mt-0.5 leading-relaxed">${escapeHtml(pr.description)}</p>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderClassicTemplate(accent) {
+            const p = state.personal;
+            const contacts = contactItemsList();
+            return `
+                <div class="p-10 space-y-6">
+                    <div class="text-center pb-5 border-b-2" style="border-color: ${accent};">
+                        ${p.photo ? `<img src="${p.photo}" alt="Photo" class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border border-slate-200 shadow-sm">` : ''}
+                        <h1 class="text-3xl font-bold tracking-tight text-slate-900">${escapeHtml(p.fullName || 'Your Name')}</h1>
+                        <p class="text-sm font-medium mt-1" style="color: ${accent};">${escapeHtml(p.jobTitle || 'Professional Title')}</p>
+                        <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-3 text-[11px] text-slate-600">
+                            ${contacts.map(c => `<span>${escapeHtml(c.text)}</span>`).join('<span class="text-slate-300">•</span>')}
+                        </div>
+                    </div>
+
+                    ${state.summary ? `
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-2" style="color: ${accent};">Professional Summary</h3>
+                            <p class="text-[12px] leading-relaxed text-slate-700">${escapeHtml(state.summary)}</p>
+                        </div>
+                    ` : ''}
+
+                    ${state.experience.length ? `
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-3" style="color: ${accent};">Work Experience</h3>
+                            <div class="space-y-4">
+                                ${state.experience.map(exp => `
+                                    <div>
+                                        <div class="flex justify-between items-baseline">
+                                            <h4 class="text-[13px] font-bold text-slate-900">${escapeHtml(exp.role)} — <span class="font-normal text-slate-700">${escapeHtml(exp.company)}</span></h4>
+                                            <span class="text-[11px] text-slate-500 font-medium">${escapeHtml(exp.startDate)} – ${escapeHtml(exp.endDate)}</span>
+                                        </div>
+                                        ${exp.location ? `<p class="text-[11px] italic text-slate-500 mb-1">${escapeHtml(exp.location)}</p>` : ''}
+                                        ${formatBullets(exp.description)}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${state.education.length ? `
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-3" style="color: ${accent};">Education</h3>
+                            <div class="space-y-2.5">
+                                ${state.education.map(edu => `
+                                    <div class="flex justify-between items-baseline">
+                                        <div>
+                                            <h4 class="text-[12.5px] font-bold text-slate-900">${escapeHtml(edu.degree)}</h4>
+                                            <p class="text-[11.5px] text-slate-600">${escapeHtml(edu.school)}${edu.gpa ? ` · GPA: ${escapeHtml(edu.gpa)}` : ''}</p>
+                                        </div>
+                                        <span class="text-[11px] text-slate-500 font-medium">${escapeHtml(edu.startDate)} – ${escapeHtml(edu.endDate)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div class="grid grid-cols-2 gap-6">
+                        ${state.skills.length ? `
+                            <div>
+                                <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-2" style="color: ${accent};">Skills</h3>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${state.skills.map(sk => `<span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-medium">${escapeHtml(sk.name)}</span>`).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${state.languages.length ? `
+                            <div>
+                                <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-2" style="color: ${accent};">Languages</h3>
+                                <div class="space-y-1 text-[11.5px]">
+                                    ${state.languages.map(lg => `<div class="flex justify-between"><span class="font-medium text-slate-800">${escapeHtml(lg.name)}</span><span class="text-slate-500">${escapeHtml(lg.proficiency)}</span></div>`).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    ${state.projects.length ? `
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-widest border-b border-slate-300 pb-1 mb-2.5" style="color: ${accent};">Certifications & Projects</h3>
+                            <div class="space-y-2">
+                                ${state.projects.map(pr => `
+                                    <div>
+                                        <div class="flex justify-between items-baseline">
+                                            <h4 class="text-[12px] font-bold text-slate-900">${escapeHtml(pr.title)} <span class="font-normal text-slate-600">— ${escapeHtml(pr.organization)}</span></h4>
+                                            <span class="text-[11px] text-slate-500">${escapeHtml(pr.year)}</span>
+                                        </div>
+                                        ${pr.description ? `<p class="text-[11px] text-slate-700 mt-0.5">${escapeHtml(pr.description)}</p>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function renderExecutiveTemplate(accent) {
+            const p = state.personal;
+            const contacts = contactItemsList();
+            return `
+                <div class="min-h-[297mm] flex flex-col">
+                    <!-- Bold Executive Header -->
+                    <div class="px-10 py-8 text-white flex items-center gap-6" style="background-color: ${accent};">
+                        ${p.photo ? `<img src="${p.photo}" alt="Photo" class="w-24 h-24 rounded-2xl object-cover border-2 border-white/40 shadow-md shrink-0">` : ''}
+                        <div class="flex-1">
+                            <h1 class="text-3xl font-extrabold tracking-tight">${escapeHtml(p.fullName || 'Your Name')}</h1>
+                            <p class="text-sm font-medium text-white/85 mt-1 tracking-wide uppercase">${escapeHtml(p.jobTitle || 'Professional Title')}</p>
+                            <div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[11px] text-white/90">
+                                ${contacts.map(c => `<span class="inline-flex items-center gap-1.5"><i data-lucide="${c.icon}" class="w-3 h-3"></i>${escapeHtml(c.text)}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-10 space-y-6 flex-1">
+                        ${state.summary ? `
+                            <div>
+                                <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-2">Executive Summary</h3>
+                                <p class="text-[12px] leading-relaxed text-slate-700">${escapeHtml(state.summary)}</p>
+                            </div>
+                        ` : ''}
+
+                        ${state.experience.length ? `
+                            <div>
+                                <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-3 flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full" style="background-color: ${accent};"></span> Experience
+                                </h3>
+                                <div class="space-y-4 border-l-2 border-slate-200 pl-4 ml-1">
+                                    ${state.experience.map(exp => `
+                                        <div>
+                                            <div class="flex justify-between items-baseline">
+                                                <h4 class="text-[13px] font-bold text-slate-900">${escapeHtml(exp.role)}</h4>
+                                                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(exp.startDate)} – ${escapeHtml(exp.endDate)}</span>
+                                            </div>
+                                            <p class="text-[11.5px] font-semibold mb-1.5" style="color: ${accent};">${escapeHtml(exp.company)}${exp.location ? ` · ${escapeHtml(exp.location)}` : ''}</p>
+                                            ${formatBullets(exp.description)}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <div class="grid grid-cols-12 gap-6 pt-1">
+                            <div class="col-span-7 space-y-5">
+                                ${state.education.length ? `
+                                    <div>
+                                        <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-2.5">Education</h3>
+                                        <div class="space-y-2.5">
+                                            ${state.education.map(edu => `
+                                                <div>
+                                                    <h4 class="text-[12.5px] font-bold text-slate-900">${escapeHtml(edu.degree)}</h4>
+                                                    <p class="text-[11.5px] text-slate-600">${escapeHtml(edu.school)}</p>
+                                                    <p class="text-[10.5px] text-slate-500 font-medium">${escapeHtml(edu.startDate)} – ${escapeHtml(edu.endDate)}${edu.gpa ? ` · GPA ${escapeHtml(edu.gpa)}` : ''}</p>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+
+                                ${state.projects.length ? `
+                                    <div>
+                                        <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-2.5">Certifications & Projects</h3>
+                                        <div class="space-y-2">
+                                            ${state.projects.map(pr => `
+                                                <div>
+                                                    <h4 class="text-[12px] font-bold text-slate-900">${escapeHtml(pr.title)} <span class="text-slate-400 font-normal">(${escapeHtml(pr.year)})</span></h4>
+                                                    <p class="text-[11px] text-slate-600">${escapeHtml(pr.organization)}</p>
+                                                    ${pr.description ? `<p class="text-[11px] text-slate-700 mt-0.5">${escapeHtml(pr.description)}</p>` : ''}
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <div class="col-span-5 space-y-5">
+                                ${state.skills.length ? `
+                                    <div>
+                                        <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-2.5">Core Skills</h3>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            ${state.skills.map(sk => `<span class="text-[10.5px] font-semibold px-2.5 py-1 rounded-md border" style="border-color: ${accent}40; color: ${accent}; background-color: ${accent}0D;">${escapeHtml(sk.name)}</span>`).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+
+                                ${state.languages.length ? `
+                                    <div>
+                                        <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-900 mb-2.5">Languages</h3>
+                                        <div class="space-y-1.5 text-[11.5px]">
+                                            ${state.languages.map(lg => `<div class="flex justify-between border-b border-slate-100 pb-1"><span class="font-semibold text-slate-800">${escapeHtml(lg.name)}</span><span class="text-slate-500">${escapeHtml(lg.proficiency)}</span></div>`).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPreview() {
+            const preview = document.getElementById('cv-preview');
+            if (!preview) return;
+
+            preview.className = `a4-page rounded-sm overflow-hidden cv-font-${state.design.font}`;
+            const accent = state.design.color;
+
+            if (state.design.template === 'classic') {
+                preview.innerHTML = renderClassicTemplate(accent);
+            } else if (state.design.template === 'executive') {
+                preview.innerHTML = renderExecutiveTemplate(accent);
+            } else {
+                preview.innerHTML = renderModernTemplate(accent);
+            }
+
+            lucide.createIcons();
+            applyZoom();
+        }
+
+        /* ==========================================================================
+           SAMPLE DATA & CLEAR ALL ACTIONS
+           ========================================================================== */
+        function loadSampleData(notify = false) {
+            state = JSON.parse(JSON.stringify(SAMPLE_STATE));
+            renderDesignControls();
+            renderForm();
+            renderPreview();
+            saveToStorage();
+            if (notify) showToast('Sample CV loaded');
+        }
+
+        function openClearModal() {
+            const modal = document.getElementById('clear-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClearModal() {
+            const modal = document.getElementById('clear-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmClearAll() {
+            state = JSON.parse(JSON.stringify(EMPTY_STATE));
+            closeClearModal();
+            renderDesignControls();
+            renderForm();
+            renderPreview();
+            saveToStorage();
+            showToast('All fields cleared');
+        }
+
+        /* ==========================================================================
+           INITIALIZATION
+           ========================================================================== */
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768) {
+                document.getElementById('editor-pane').classList.remove('hidden');
+                document.getElementById('preview-pane').classList.remove('hidden');
+                document.getElementById('preview-pane').classList.add('flex');
+            }
+            fitZoomToScreen();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            renderDesignControls();
+            renderForm();
+            renderPreview();
+            setTimeout(fitZoomToScreen, 100);
+        });
+    </script>
+</body>
+</html>
